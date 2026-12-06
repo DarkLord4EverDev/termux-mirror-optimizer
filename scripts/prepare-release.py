@@ -106,8 +106,27 @@ if replacements != 1:
 with open("Cargo.toml", "w", encoding="utf-8") as file:
     file.write(cargo_toml)
 
-# Cargo updates the root package entry while preserving locked dependency versions.
-subprocess.run(["cargo", "update", "--workspace"], check=True)
+# Update only the root package entry in Cargo.lock; dependency versions stay pinned.
+with open("Cargo.lock", "rb") as file:
+    lockfile = tomllib.load(file)
+lock_matches = [
+    package for package in lockfile["package"]
+    if package["name"] == "tmo-mirrors"
+]
+if len(lock_matches) != 1 or lock_matches[0]["version"] != current_version:
+    raise SystemExit("Cargo.lock root package does not match Cargo.toml; refusing an unsafe update.")
+with open("Cargo.lock", encoding="utf-8") as file:
+    lock_text = file.read()
+lock_text, lock_replacements = re.subn(
+    r'(?m)(^\[\[package\]\]\nname = "tmo-mirrors"\nversion = ")[^"]+(")',
+    rf'\g<1>{version}\g<2>',
+    lock_text,
+    count=1,
+)
+if lock_replacements != 1:
+    raise SystemExit("Could not safely update the tmo-mirrors entry in Cargo.lock.")
+with open("Cargo.lock", "w", encoding="utf-8") as file:
+    file.write(lock_text)
 
 sections: dict[str, list[str]] = {
     "Breaking": [],
