@@ -10,7 +10,6 @@ pub struct ProbeResult {
     pub available: bool,
     pub elapsed: Duration,
     pub status: Option<u16>,
-    pub method: &'static str,
     pub error: Option<String>,
 }
 
@@ -37,7 +36,6 @@ pub fn check_mirrors(mirrors: Vec<Mirror>, timeout: Duration) -> Vec<ProbeResult
                     available: false,
                     elapsed: Duration::ZERO,
                     status: None,
-                    method: "HEAD",
                     error: Some(format!("could not create HTTP client: {error}")),
                 })
                 .collect();
@@ -68,16 +66,14 @@ fn check_one(client: &Client, mirror: Mirror) -> ProbeResult {
                     .send(),
                 mirror,
                 started,
-                "GET",
             )
         }
-        Ok(response) => result_from_response(response, mirror, started, "HEAD"),
+        Ok(response) => result_from_response(response, mirror, started),
         Err(error) => ProbeResult {
             mirror,
             available: false,
             elapsed: started.elapsed(),
             status: None,
-            method: "HEAD",
             error: Some(error.to_string()),
         },
     }
@@ -87,27 +83,20 @@ fn finish_response(
     response: Result<Response, reqwest::Error>,
     mirror: Mirror,
     started: Instant,
-    method: &'static str,
 ) -> ProbeResult {
     match response {
-        Ok(response) => result_from_response(response, mirror, started, method),
+        Ok(response) => result_from_response(response, mirror, started),
         Err(error) => ProbeResult {
             mirror,
             available: false,
             elapsed: started.elapsed(),
             status: None,
-            method,
             error: Some(error.to_string()),
         },
     }
 }
 
-fn result_from_response(
-    response: Response,
-    mirror: Mirror,
-    started: Instant,
-    method: &'static str,
-) -> ProbeResult {
+fn result_from_response(response: Response, mirror: Mirror, started: Instant) -> ProbeResult {
     let status = response.status();
     let available = status.is_success();
 
@@ -116,7 +105,6 @@ fn result_from_response(
         available,
         elapsed: started.elapsed(),
         status: Some(status.as_u16()),
-        method,
         error: if available {
             None
         } else {
