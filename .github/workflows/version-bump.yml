@@ -127,31 +127,8 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in {1..60}; do
-            pr_state="$(gh pr view "${PR_NUMBER}" --json state,mergedAt --jq '[.state, (.mergedAt // "")] | @tsv')"
-            state="${pr_state%%
-            sleep 10
-          done
-          echo "Timed out waiting for the version PR to merge." >&2
-          exit 1
-
-      - name: Dispatch Android release workflow
-        if: steps.prepare.outputs.should_release == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run release.yml --ref main
-\t'*}"
-            merged_at="${pr_state#*
-            sleep 10
-          done
-          echo "Timed out waiting for the version PR to merge." >&2
-          exit 1
-
-      - name: Dispatch Android release workflow
-        if: steps.prepare.outputs.should_release == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh workflow run release.yml --ref main
-\t'}"
+            state="$(gh pr view "${PR_NUMBER}" --json state --jq .state)"
+            merged_at="$(gh pr view "${PR_NUMBER}" --json mergedAt --jq '.mergedAt // empty')"
             [[ -n "${merged_at}" ]] && exit 0
             [[ "${state}" == "OPEN" ]] || {
               echo "Version PR entered unexpected state: ${state}" >&2
