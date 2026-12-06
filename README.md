@@ -76,9 +76,15 @@ tmo-mirrors check --group asia
 tmo-mirrors check --timeout 6
 tmo-mirrors check --jobs 20
 tmo-mirrors check --all
+# Explain failed requests
+ tmo-mirrors check --diagnose
+# Save per-mirror results as JSON Lines
+ tmo-mirrors check --log-file mirror-diagnostics.jsonl
+# Show failures and save the log
+ tmo-mirrors check --diagnose --log-file mirror-diagnostics.jsonl
 ```
 
-The availability check sends concurrent, lightweight `HEAD` requests (10 at a time by default). It only falls back to a one-byte range `GET` when a server explicitly does not support `HEAD`. Interactive terminals show a compact progress indicator and a phone-friendly summary with the five fastest responding mirrors. Use `--all` to include every result. When output is redirected, progress animation is disabled.
+The availability check sends concurrent, lightweight `HEAD` requests (10 at a time by default). It only falls back to a one-byte range `GET` when a server explicitly does not support `HEAD`. Interactive terminals show a compact progress indicator and a phone-friendly summary with the five fastest responding mirrors. Use `--all` to include every result. Add `--diagnose` to show failure categories and request errors. Add `--log-file PATH` to save one JSON Lines record per mirror, including the checked URL, HTTP method, elapsed time, status, and any failure details. When output is redirected, progress animation is disabled.
 
 This check measures response time, not download throughput. These commands do not change APT sources or other system settings. See [the benchmarking notes](docs/benchmarking.md) for the test methodology.
 
