@@ -43,7 +43,7 @@ where
         .build()
     {
         Ok(client) => client,
-        Err(error) => {
+        Err(_) => {
             let results = mirrors
                 .into_iter()
                 .map(|mirror| ProbeResult {
@@ -119,7 +119,7 @@ fn check_one(client: &Client, mirror: Mirror) -> ProbeResult {
             )
         }
         Ok(response) => result_from_response(response, mirror, started),
-        Err(error) => ProbeResult {
+        Err(_) => ProbeResult {
             mirror,
             available: false,
             elapsed: started.elapsed(),
@@ -135,12 +135,11 @@ fn finish_response(
 ) -> ProbeResult {
     match response {
         Ok(response) => result_from_response(response, mirror, started),
-        Err(error) => ProbeResult {
+        Err(_) => ProbeResult {
             mirror,
             available: false,
             elapsed: started.elapsed(),
             status: None,
-            error: Some(error.to_string()),
         },
     }
 }
@@ -154,11 +153,6 @@ fn result_from_response(response: Response, mirror: Mirror, started: Instant) ->
         available,
         elapsed: started.elapsed(),
         status: Some(status.as_u16()),
-        error: if available {
-            None
-        } else {
-            Some(format!("HTTP {status}"))
-        },
     }
 }
 
