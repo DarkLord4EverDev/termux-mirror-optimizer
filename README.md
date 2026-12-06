@@ -23,20 +23,18 @@ A mirror that is fastest for one connection may not be fastest for another. Resu
 
 ## Install
 
-Once the first binary release is published, install the latest build from Termux:
+Install the latest prebuilt build from Termux:
 
 ```sh
 curl -fsSL https://tmo-mirrors.pages.dev/install | bash
 ```
 
-The installer selects a build for the device architecture and verifies its SHA-256 checksum before installing it to `$PREFIX/bin`. There are no prebuilt releases yet; until one is published, build from source using the instructions below.
+The installer selects a build for the device architecture, verifies its SHA-256 checksum, and installs it to `$PREFIX/bin`. If no compatible release has been published yet, use the build-from-source instructions below.
 
 ## Requirements
 
 - Termux on Android.
 - Rust and Cargo to build from source.
-
-Prebuilt releases are not available yet.
 
 ## Build
 
@@ -84,12 +82,12 @@ These commands do not change APT sources or other system settings. See [the benc
 
 ## Development
 
-Format the code and run the test suite:
+Run the same checks used by CI:
 
 ```sh
-cargo fmt --check
-cargo test
-cargo clippy --all-targets --all-features -- -D warnings
+cargo fmt --all -- --check
+cargo test --locked --all-targets
+cargo clippy --locked --all-targets --all-features -- -D warnings
 ```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. The [changelog](CHANGELOG.md) records user-visible changes.
