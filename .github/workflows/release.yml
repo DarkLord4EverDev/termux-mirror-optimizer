@@ -6,12 +6,17 @@ on:
       - "v*"
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
     name: Build ${{ matrix.target }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -26,49 +31,80 @@ jobs:
             abi: x86_64
 
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out source
+        uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
 
-      - uses: nttld/setup-ndk@v1
-        id: ndk
+      - name: Cache Cargo dependencies and build output
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: android-${{ matrix.target }}
+
+      - name: Install Android NDK
+        uses: nttld/setup-ndk@v1
         with:
           ndk-version: r27c
 
       - name: Install cargo-ndk
-        run: cargo install cargo-ndk --locked
+        run: |
+          if ! command -v cargo-ndk >/dev/null 2>&1; then
+            cargo install cargo-ndk --locked
+          fi
 
       - name: Build
-        run: cargo ndk -t "${{ matrix.abi }}" -p 24 build --locked --release
+        env:
+          CARGO_NDK_PLATFORM: 24
+        run: cargo ndk -t "${{ matrix.abi }}" build --locked --release
 
       - name: Package binary
         run: |
           mkdir -p dist
           install -m 755 "target/${{ matrix.target }}/release/tmo-mirrors" "dist/tmo-mirrors-${{ matrix.target }}"
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload binary
+        uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.target }}
           path: dist/tmo-mirrors-${{ matrix.target }}
           if-no-files-found: error
+          retention-days: 7
 
   publish:
     name: Publish GitHub release
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
         with:
           path: dist
           merge-multiple: true
 
-      - name: Generate checksums
+      - name: Verify release assets and generate checksums
         working-directory: dist
-        run: sha256sum tmo-mirrors-* > SHA256SUMS
+        run: |
+          set -euo pipefail
+          expected=(
+            tmo-mirrors-aarch64-linux-android
+            tmo-mirrors-armv7-linux-androideabi
+            tmo-mirrors-i686-linux-android
+            tmo-mirrors-x86_64-linux-android
+          )
+          for asset in "${expected[@]}"; do
+            test -s "$asset" || { echo "Missing or empty release asset: $asset" >&2; exit 1; }
+          done
+          test "$(find . -maxdepth 1 -type f -name 'tmo-mirrors-*' | wc -l)" -eq 4
+          sha256sum "${expected[@]}" > SHA256SUMS
+          sha256sum --check SHA256SUMS
 
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" dist/* --repo "${GITHUB_REPOSITORY}" --generate-notes
+        run: gh release create "${GITHUB_REF_NAME}" dist/* --repo "${GITHUB_REPOSITORY}" --verify-tag --generate-notes
