@@ -9,10 +9,21 @@ pub struct Mirror {
     pub group: String,
     pub main_url: String,
     pub description: Option<String>,
-    pub definition_path: PathBuf,
 }
 
 pub fn discover(prefix: &Path, requested_group: &str) -> io::Result<Vec<Mirror>> {
+    if requested_group != "all"
+        && (requested_group.is_empty()
+            || !requested_group
+                .chars()
+                .all(|character| character.is_ascii_alphanumeric() || character == '_' || character == '-'))
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "mirror group must contain only letters, numbers, '_' or '-'",
+        ));
+    }
+
     let root = prefix.join("etc/termux/mirrors");
     if !root.is_dir() {
         return Err(io::Error::new(
@@ -64,7 +75,7 @@ pub fn discover(prefix: &Path, requested_group: &str) -> io::Result<Vec<Mirror>>
         }
     }
 
-    mirrors.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    mirrors.sort_by_key(|mirror| mirror.name.to_lowercase());
     Ok(mirrors)
 }
 
@@ -72,8 +83,9 @@ fn collect_files(directory: &Path, group: &str, output: &mut Vec<(String, PathBu
     for entry in fs::read_dir(directory)? {
         let entry = entry?;
         let path = entry.path();
+        let file_type = entry.file_type()?;
 
-        if path.is_dir() {
+        if file_type.is_dir() {
             collect_files(&path, group, output)?;
         } else if path.is_file() && is_mirror_definition(&path) {
             output.push((group.to_string(), path));
@@ -144,7 +156,6 @@ fn parse_definition(path: &Path, group: &str) -> io::Result<Option<Mirror>> {
         group: group.to_string(),
         main_url,
         description,
-        definition_path: path.to_path_buf(),
     }))
 }
 
