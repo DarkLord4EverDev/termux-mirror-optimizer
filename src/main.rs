@@ -39,6 +39,12 @@ enum Commands {
         /// Maximum number of simultaneous mirror requests.
         #[arg(long, default_value_t = 10)]
         jobs: usize,
+        /// Show detailed failure classifications for unsuccessful mirrors.
+        #[arg(long)]
+        diagnose: bool,
+        /// Write per-mirror diagnostic events as JSON Lines.
+        #[arg(long, value_name = "PATH")]
+        log_file: Option<PathBuf>,
         /// Show every mirror result instead of only the fastest five.
         #[arg(long)]
         all: bool,
@@ -68,7 +74,9 @@ fn main() -> Result<()> {
             timeout,
             jobs,
             all,
-        }) => check(&group, timeout, jobs, all),
+            diagnose,
+            log_file,
+        }) => check(&group, timeout, jobs, all, diagnose, log_file),
         None => {
             println!("No command supplied. Run 'tmo-mirrors --help' to see available commands.");
             Ok(())
@@ -117,7 +125,14 @@ fn list_mirrors(group: &str) -> Result<()> {
     Ok(())
 }
 
-fn check(group: &str, timeout: u64, jobs: usize, show_all: bool) -> Result<()> {
+fn check(
+    group: &str,
+    timeout: u64,
+    jobs: usize,
+    show_all: bool,
+    diagnose: bool,
+    log_file: Option<PathBuf>,
+) -> Result<()> {
     if timeout == 0 {
         anyhow::bail!("timeout must be greater than zero");
     }
@@ -207,8 +222,72 @@ fn check(group: &str, timeout: u64, jobs: usize, show_all: bool) -> Result<()> {
         println!("\nRun with --all to see unreachable mirrors.");
     }
 
+    if diagnose {
+        println!("\nDiagnostic details");
+        for result in results.iter().filter(|result| !result.available) {
+            let category = result.error_category.unwrap_or("UNKNOWN");
+            println!(
+                "  - {} · {} · {:.0} ms",
+                result.mirror.name,
+                category,
+                result.elapsed.as_secs_f64() * 1000.0
+            );
+            if let Some(error) = &result.error {
+                println!("      {error}");
+            }
+        }
+        if unavailable == 0 {
+            println!("  No failed mirror requests to diagnose.");
+        }
+    }
+
+    if let Some(path) = log_file {
+        write_diagnostic_log(&path, &results)?;
+        println!("\nDiagnostic log written to {}", path.display());
+    }
+
     println!("\nResponse time measures server responsiveness, not download throughput.");
     Ok(())
+}
+
+fn write_diagnostic_log(path: &std::path::Path, results: &[probe::ProbeResult]) -> Result<()> {
+    let mut file = std::fs::File::create(path)
+        .with_context(|| format!("could not create diagnostic log at {}", path.display()))?;
+
+    for result in results {
+        let line = format!(
+            "{{\"mirror\":\"{}\",\"url\":\"{}\",\"method\":\"{}\",\"elapsed_ms\":{:.3},\"available\":{},\"status\":{},\"category\":{},\"error\":{}}}\n",
+            json_escape(&result.mirror.name),
+            json_escape(&format!("{}/dists/stable/Release", result.mirror.main_url)),
+            result.method,
+            result.elapsed.as_secs_f64() * 1000.0,
+            result.available,
+            result.status.map_or_else(|| "null".to_string(), |value| value.to_string()),
+            result.error_category.map_or_else(|| "null".to_string(), |value| format!("\"{}\"", value)),
+            result.error.as_deref().map_or_else(|| "null".to_string(), |value| format!("\"{}\"", json_escape(value))),
+        );
+        file.write_all(line.as_bytes())
+            .with_context(|| format!("could not write diagnostic log at {}", path.display()))?;
+    }
+    Ok(())
+}
+
+fn json_escape(value: &str) -> String {
+    let mut escaped = String::with_capacity(value.len());
+    for character in value.chars() {
+        match character {
+            '"' => escaped.push_str("\\\""),
+            '\\\\' => escaped.push_str("\\\\\\\\"),
+            '\\n' => escaped.push_str("\\\\n"),
+            '\\r' => escaped.push_str("\\\\r"),
+            '\\t' => escaped.push_str("\\\\t"),
+            character if character.is_control() => {
+                escaped.push_str(&format!("\\\\u{:04x}", character as u32));
+            }
+            character => escaped.push(character),
+        }
+    }
+    escaped
 }
 
 fn render_progress(completed: usize, total: usize, jobs: usize, started: Instant) {
