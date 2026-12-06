@@ -138,8 +138,7 @@ fn benchmark(group: &str, timeout: u64) -> Result<()> {
         } else {
             result
                 .status
-                .map(|status| format!("HTTP {status}"))
-                .unwrap_or_else(|| "FAILED".to_string())
+                .map_or_else(|| "FAILED".to_string(), |status| format!("HTTP {status}"))
         };
 
         let elapsed = if result.elapsed.is_zero() {
