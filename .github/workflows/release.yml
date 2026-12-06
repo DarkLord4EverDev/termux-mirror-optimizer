@@ -54,38 +54,26 @@ jobs:
           fi
 
   build:
-    name: Build ${{ matrix.target }}
+    name: Build Android binaries
     needs: prepare
     if: needs.prepare.outputs.should_release == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - target: aarch64-linux-android
-            abi: arm64-v8a
-          - target: armv7-linux-androideabi
-            abi: armeabi-v7a
-          - target: i686-linux-android
-            abi: x86
-          - target: x86_64-linux-android
-            abi: x86_64
+    timeout-minutes: 60
 
     steps:
       - name: Check out source
         uses: actions/checkout@v7
 
-      - name: Install stable Rust
+      - name: Install stable Rust and Android targets
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: ${{ matrix.target }}
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
 
       - name: Cache Cargo dependencies and build output
         uses: Swatinem/rust-cache@v2
         with:
           cache-bin: true
-          key: android-${{ matrix.target }}
+          key: android-all
 
       - name: Verify package version
         shell: bash
@@ -110,21 +98,35 @@ jobs:
             cargo install cargo-ndk --locked
           fi
 
-      - name: Build
+      - name: Build all Android architectures
         env:
           CARGO_NDK_PLATFORM: 24
-        run: cargo ndk -t "${{ matrix.abi }}" build --locked --release
-
-      - name: Package binary
+        shell: bash
         run: |
+          set -euo pipefail
           mkdir -p dist
-          install -m 755 "target/${{ matrix.target }}/release/tmo-mirrors" "dist/tmo-mirrors-${{ matrix.target }}"
 
-      - name: Upload binary
+          targets=(
+            "aarch64-linux-android:arm64-v8a"
+            "armv7-linux-androideabi:armeabi-v7a"
+            "i686-linux-android:x86"
+            "x86_64-linux-android:x86_64"
+          )
+
+          for entry in "${targets[@]}"; do
+            target="${entry%%:*}"
+            abi="${entry#*:}"
+            echo "::group::Build $target ($abi)"
+            cargo ndk -t "$abi" build --locked --release
+            install -m 755 "target/$target/release/tmo-mirrors" "dist/tmo-mirrors-$target"
+            echo "::endgroup::"
+          done
+
+      - name: Upload binaries
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.target }}
-          path: dist/tmo-mirrors-${{ matrix.target }}
+          name: android-binaries
+          path: dist/tmo-mirrors-*
           if-no-files-found: error
           retention-days: 7
 
