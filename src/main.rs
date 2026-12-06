@@ -28,7 +28,7 @@ enum Commands {
         command: MirrorCommands,
     },
     /// Check mirror availability with small HTTP requests.
-    Benchmark {
+    Check {
         /// Mirror group to check (for example: all, asia, europe).
         #[arg(long, default_value = "all")]
         group: String,
@@ -56,7 +56,7 @@ fn main() -> Result<()> {
         Some(Commands::Mirrors {
             command: MirrorCommands::List { group },
         }) => list_mirrors(&group),
-        Some(Commands::Benchmark { group, timeout }) => benchmark(&group, timeout),
+        Some(Commands::Check { group, timeout }) => check(&group, timeout),
         None => {
             println!("No command supplied. Run 'tmo-mirrors --help' to see available commands.");
             Ok(())
@@ -105,7 +105,7 @@ fn list_mirrors(group: &str) -> Result<()> {
     Ok(())
 }
 
-fn benchmark(group: &str, timeout: u64) -> Result<()> {
+fn check(group: &str, timeout: u64) -> Result<()> {
     if timeout == 0 {
         anyhow::bail!("timeout must be greater than zero");
     }
