@@ -4,6 +4,18 @@ Notable changes to this project are recorded here.
 
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] - 2026-12-07
+
+### Added
+
+- Bounded parallel mirror availability checks with configurable concurrency.
+- Compact, terminal-aware progress display and phone-friendly result summaries.
+- `--all` output for inspecting individual mirror results.
+
+### Changed
+
+- Mirror checks now use concurrent requests by default, reducing total check time.
+
 ## [0.1.0] - 2026-12-07
 
 ### Added
