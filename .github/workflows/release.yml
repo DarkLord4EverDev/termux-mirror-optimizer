@@ -45,10 +45,14 @@ jobs:
           cache-bin: true
           key: android-${{ matrix.target }}
 
-      - name: Install Android NDK
-        uses: nttld/setup-ndk@v1
-        with:
-          ndk-version: r27c
+      - name: Verify preinstalled Android NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          : "${ANDROID_NDK_HOME:?GitHub runner did not expose ANDROID_NDK_HOME}"
+          test -x "${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/clang"
+          echo "Using preinstalled Android NDK:"
+          grep '^Pkg.Revision' "${ANDROID_NDK_HOME}/source.properties"
 
       - name: Install cargo-ndk
         run: |
