@@ -65,7 +65,8 @@ jobs:
           No manual release approval is required."
           pr_number="$(gh pr list --head "${RELEASE_BRANCH}" --state open --json number --jq '.[0].number // empty')"
           if [[ -z "${pr_number}" ]]; then
-            pr_number="$(gh pr create --base main --head "${RELEASE_BRANCH}" --title "${title}" --body "${body}" --json number --jq .number)"
+            pr_url="$(gh pr create --base main --head "${RELEASE_BRANCH}" --title "${title}" --body "${body}")"
+            pr_number="$(gh pr view "${pr_url}" --json number --jq .number)"
           else
             gh pr edit "${pr_number}" --title "${title}" --body "${body}"
           fi
