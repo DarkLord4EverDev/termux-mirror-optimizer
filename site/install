@@ -76,6 +76,15 @@ download_status="$(curl --location --show-error --progress-bar --output "${tmp_d
 }
 
 if [ "$download_status" = "404" ]; then
+  # Older releases used unversioned asset names. Keep them installable.
+  binary="tmo-mirrors-${target}"
+  info "Versioned asset unavailable; trying legacy asset name"
+  download_status="$(curl --location --show-error --progress-bar --output "${tmp_dir}/${binary}" --write-out '%{http_code}' "${base_url}/${binary}")" || {
+    fail "Download failed. Check your connection and try again."
+  }
+fi
+
+if [ "$download_status" = "404" ]; then
   fail "No release asset found for ${target}. Check: https://github.com/${repo}/releases"
 elif [ "$download_status" != "200" ]; then
   fail "GitHub returned HTTP ${download_status} while downloading the release."
