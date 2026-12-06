@@ -30,14 +30,25 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          if [[ "${GITHUB_REF}" != "refs/heads/main" ]]; then
+            echo "Releases can only be created from main." >&2
+            exit 1
+          fi
+
           version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
           test -n "$version"
           tag="v${version}"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+
           if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
             echo "should_release=false" >> "$GITHUB_OUTPUT"
             echo "$tag already exists; nothing to publish."
           else
+            status=$?
+            if [[ "$status" -ne 2 ]]; then
+              echo "Could not check whether $tag exists (git ls-remote exit: $status)." >&2
+              exit "$status"
+            fi
             echo "should_release=true" >> "$GITHUB_OUTPUT"
             echo "Preparing release $tag."
           fi
@@ -78,9 +89,11 @@ jobs:
 
       - name: Verify package version
         shell: bash
+        env:
+          EXPECTED_VERSION: ${{ needs.prepare.outputs.version }}
         run: |
           version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
-          test "v${version}" = "v${{ needs.prepare.outputs.version }}"
+          test "$version" = "$EXPECTED_VERSION"
 
       - name: Verify preinstalled Android NDK
         shell: bash
