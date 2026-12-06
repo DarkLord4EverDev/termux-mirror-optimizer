@@ -14,11 +14,9 @@ pub struct Mirror {
 pub fn discover(prefix: &Path, requested_group: &str) -> io::Result<Vec<Mirror>> {
     if requested_group != "all"
         && (requested_group.is_empty()
-            || !requested_group
-                .chars()
-                .all(|character| {
-                    character.is_ascii_alphanumeric() || character == '_' || character == '-'
-                }))
+            || !requested_group.chars().all(|character| {
+                character.is_ascii_alphanumeric() || character == '_' || character == '-'
+            }))
     {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
@@ -135,7 +133,11 @@ fn parse_definition(path: &Path, group: &str) -> io::Result<Option<Mirror>> {
             let value = value
                 .strip_prefix('"')
                 .and_then(|value| value.strip_suffix('"'))
-                .or_else(|| value.strip_prefix('\'').and_then(|value| value.strip_suffix('\'')))
+                .or_else(|| {
+                    value
+                        .strip_prefix('\'')
+                        .and_then(|value| value.strip_suffix('\''))
+                })
                 .unwrap_or(value);
 
             if value.starts_with("https://") || value.starts_with("http://") {
@@ -211,9 +213,9 @@ mod tests {
 
     #[test]
     fn ignores_package_manager_backup_files() {
-        assert!(!is_mirror_definition(
-            std::path::Path::new("mirror.dpkg-old")
-        ));
+        assert!(!is_mirror_definition(std::path::Path::new(
+            "mirror.dpkg-old"
+        )));
         assert!(!is_mirror_definition(std::path::Path::new("mirror~")));
         assert!(is_mirror_definition(std::path::Path::new("mirror.example")));
     }
