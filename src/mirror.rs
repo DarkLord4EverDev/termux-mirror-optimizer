@@ -16,7 +16,9 @@ pub fn discover(prefix: &Path, requested_group: &str) -> io::Result<Vec<Mirror>>
         && (requested_group.is_empty()
             || !requested_group
                 .chars()
-                .all(|character| character.is_ascii_alphanumeric() || character == '_' || character == '-'))
+                .all(|character| {
+                    character.is_ascii_alphanumeric() || character == '_' || character == '-'
+                }))
     {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
@@ -58,7 +60,11 @@ pub fn discover(prefix: &Path, requested_group: &str) -> io::Result<Vec<Mirror>>
         if !group_path.is_dir() {
             return Err(io::Error::new(
                 io::ErrorKind::NotFound,
-                format!("Mirror group '{}' was not found in {}", requested_group, root.display()),
+                format!(
+                    "Mirror group '{}' was not found in {}",
+                    requested_group,
+                    root.display()
+                ),
             ));
         }
         collect_files(&group_path, requested_group, &mut definitions)?;
@@ -79,7 +85,11 @@ pub fn discover(prefix: &Path, requested_group: &str) -> io::Result<Vec<Mirror>>
     Ok(mirrors)
 }
 
-fn collect_files(directory: &Path, group: &str, output: &mut Vec<(String, PathBuf)>) -> io::Result<()> {
+fn collect_files(
+    directory: &Path,
+    group: &str,
+    output: &mut Vec<(String, PathBuf)>,
+) -> io::Result<()> {
     for entry in fs::read_dir(directory)? {
         let entry = entry?;
         let path = entry.path();
@@ -201,7 +211,9 @@ mod tests {
 
     #[test]
     fn ignores_package_manager_backup_files() {
-        assert!(!is_mirror_definition(std::path::Path::new("mirror.dpkg-old")));
+        assert!(!is_mirror_definition(
+            std::path::Path::new("mirror.dpkg-old")
+        ));
         assert!(!is_mirror_definition(std::path::Path::new("mirror~")));
         assert!(is_mirror_definition(std::path::Path::new("mirror.example")));
     }
