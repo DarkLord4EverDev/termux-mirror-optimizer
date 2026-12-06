@@ -182,7 +182,13 @@ fn truncate(value: &str, max_chars: usize) -> String {
     let mut chars = value.chars();
     let shortened: String = chars.by_ref().take(max_chars).collect();
     if chars.next().is_some() {
-        format!("{}…", shortened.chars().take(max_chars.saturating_sub(1)).collect::<String>())
+        format!(
+            "{}…",
+            shortened
+                .chars()
+                .take(max_chars.saturating_sub(1))
+                .collect::<String>()
+        )
     } else {
         shortened
     }
