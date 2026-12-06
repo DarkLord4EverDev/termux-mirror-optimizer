@@ -162,13 +162,27 @@ fn failure(
 }
 
 fn classify_error(error: &reqwest::Error) -> &'static str {
-    if error.is_timeout() {
+    classify_error_parts(
+        error.is_timeout(),
+        error.is_redirect(),
+        error.is_connect(),
+        &error.to_string(),
+    )
+}
+
+fn classify_error_parts(
+    is_timeout: bool,
+    is_redirect: bool,
+    is_connect: bool,
+    message: &str,
+) -> &'static str {
+    if is_timeout {
         return "TIMEOUT";
     }
-    if error.is_redirect() {
+    if is_redirect {
         return "REDIRECT";
     }
-    let message = error.to_string().to_ascii_lowercase();
+    let message = message.to_ascii_lowercase();
     if message.contains("certificate")
         || message.contains("tls")
         || message.contains("invalid peer")
@@ -182,7 +196,7 @@ fn classify_error(error: &reqwest::Error) -> &'static str {
     {
         return "DNS";
     }
-    if error.is_connect() {
+    if is_connect {
         return "CONNECTION";
     }
     "REQUEST"
@@ -213,14 +227,53 @@ fn result_from_response(
 
 #[cfg(test)]
 mod tests {
-    use super::classify_error;
+    use super::classify_error_parts;
 
     #[test]
     fn classifies_timeout_errors() {
-        let error = reqwest::Error::from(std::io::Error::new(
-            std::io::ErrorKind::TimedOut,
-            "request timed out",
-        ));
-        assert_eq!(classify_error(&error), "TIMEOUT");
+        assert_eq!(
+            classify_error_parts(true, false, false, "request timed out"),
+            "TIMEOUT"
+        );
+    }
+
+    #[test]
+    fn classifies_redirect_errors() {
+        assert_eq!(
+            classify_error_parts(false, true, false, "too many redirects"),
+            "REDIRECT"
+        );
+    }
+
+    #[test]
+    fn classifies_tls_errors() {
+        assert_eq!(
+            classify_error_parts(false, false, true, "certificate verification failed"),
+            "TLS"
+        );
+    }
+
+    #[test]
+    fn classifies_dns_errors() {
+        assert_eq!(
+            classify_error_parts(false, false, true, "failed to lookup address"),
+            "DNS"
+        );
+    }
+
+    #[test]
+    fn classifies_connection_errors() {
+        assert_eq!(
+            classify_error_parts(false, false, true, "connection refused"),
+            "CONNECTION"
+        );
+    }
+
+    #[test]
+    fn classifies_other_request_errors() {
+        assert_eq!(
+            classify_error_parts(false, false, false, "unexpected request failure"),
+            "REQUEST"
+        );
     }
 }
