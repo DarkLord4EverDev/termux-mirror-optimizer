@@ -262,9 +262,16 @@ fn write_diagnostic_log(path: &std::path::Path, results: &[probe::ProbeResult]) 
             result.method,
             result.elapsed.as_secs_f64() * 1000.0,
             result.available,
-            result.status.map_or_else(|| "null".to_string(), |value| value.to_string()),
-            result.error_category.map_or_else(|| "null".to_string(), |value| format!("\"{}\"", value)),
-            result.error.as_deref().map_or_else(|| "null".to_string(), |value| format!("\"{}\"", json_escape(value))),
+            result
+                .status
+                .map_or_else(|| "null".to_string(), |value| value.to_string()),
+            result
+                .error_category
+                .map_or_else(|| "null".to_string(), |value| format!("\"{}\"", value)),
+            result.error.as_deref().map_or_else(
+                || "null".to_string(),
+                |value| format!("\"{}\"", json_escape(value))
+            ),
         );
         file.write_all(line.as_bytes())
             .with_context(|| format!("could not write diagnostic log at {}", path.display()))?;
