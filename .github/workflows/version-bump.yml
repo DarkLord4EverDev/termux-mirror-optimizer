@@ -52,7 +52,8 @@ jobs:
           git push --force origin "HEAD:refs/heads/${RELEASE_BRANCH}"
 
           title="chore(release): v${VERSION}"
-          body="## Automated release version bump
+          body="$(cat <<'EOF'
+          ## Automated release version bump
 
           This pull request was generated from Conventional Commits merged into `main`.
 
@@ -60,7 +61,9 @@ jobs:
           - Adds the release entries to `CHANGELOG.md`.
           - Automatically merges after required CI checks pass.
 
-          No manual release approval is required."
+          No manual release approval is required.
+          EOF
+          )"
           pr_number="$(gh pr list --head "${RELEASE_BRANCH}" --state open --json number --jq '.[0].number // empty')"
           if [[ -z "${pr_number}" ]]; then
             pr_url="$(gh pr create --base main --head "${RELEASE_BRANCH}" --title "${title}" --body "${body}")"
