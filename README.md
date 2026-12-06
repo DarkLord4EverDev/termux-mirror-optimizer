@@ -4,15 +4,15 @@ Termux Mirror Optimizer helps you find a Termux package mirror that performs wel
 
 The project is being developed with Termux as its primary target. Mirror performance varies with network, location, routing and time, so the aim is to measure mirrors from the device that will use them rather than rely on geographic distance or a fixed recommendation.
 
-The command-line program is named `tmo-mirrors`.
+The command-line program is named \`tmo-mirrors\`.
 
 ## Status
 
-**Early development.** The repository currently contains the Rust command-line foundation and a basic environment diagnostic. Mirror discovery, benchmarking and APT configuration are not implemented yet.
+**Early development.** The current version can inspect the mirror catalogue installed by Termux and run lightweight availability checks. Download-throughput benchmarking and APT configuration are not implemented yet.
 
 ## Goals
 
-- Discover mirrors from the official Termux mirror information.
+- Discover mirrors from the official Termux mirror information installed on the device.
 - Check whether a mirror serves the required Termux repository.
 - Measure response time, download throughput and reliability from the user's device.
 - Rank mirrors using measured results.
@@ -32,56 +32,55 @@ Prebuilt releases and a simpler installation method are planned, but are not ava
 
 Install Rust and Cargo in Termux, then clone and build the project:
 
-```sh
+\`\`\`sh
 pkg install rust git
 git clone https://github.com/DarkLord4EverDev/termux-mirror-optimizer.git
 cd termux-mirror-optimizer
 cargo build --release
-```
+\`\`\`
 
 The executable will be created at:
 
-```text
+\`\`\`text
 target/release/tmo-mirrors
-```
+\`\`\`
 
-To run it without installing:
+## Commands
 
-```sh
-cargo run -- --help
-```
+Show basic environment information:
 
-## Current command
+\`\`\`sh
+tmo-mirrors doctor
+\`\`\`
 
-Run the environment diagnostic:
+List mirrors from the installed catalogue:
 
-```sh
-cargo run -- doctor
-```
+\`\`\`sh
+tmo-mirrors mirrors list
+tmo-mirrors mirrors list --group asia
+\`\`\`
 
-It reports whether the process appears to be running inside Termux and shows the `PREFIX` environment variable when available. It does not change package sources or system settings.
+Check mirror availability:
 
-## Planned commands
+\`\`\`sh
+tmo-mirrors benchmark
+tmo-mirrors benchmark --group asia
+tmo-mirrors benchmark --timeout 6
+\`\`\`
 
-The command interface is still subject to change. The intended operations are:
+The availability check sends one small \`HEAD\` request per mirror, sequentially. It only falls back to a one-byte range \`GET\` when a server explicitly does not support \`HEAD\`. It does not measure download throughput.
 
-- List discovered mirrors.
-- Benchmark available mirrors.
-- Show measured results and ranking details.
-- Select a mirror and update APT sources after confirmation.
-- Restore a previous APT source configuration.
-
-These operations are not available in the current development version.
+These commands do not change APT sources or other system settings. See [the benchmarking notes](docs/benchmarking.md) for the test methodology.
 
 ## Development
 
 Format the code and run the test suite:
 
-```sh
+\`\`\`sh
 cargo fmt --check
 cargo test
 cargo clippy --all-targets --all-features -- -D warnings
-```
+\`\`\`
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. The [changelog](CHANGELOG.md) records user-visible changes.
 
