@@ -74,11 +74,13 @@ Check mirror availability:
 tmo-mirrors check
 tmo-mirrors check --group asia
 tmo-mirrors check --timeout 6
+tmo-mirrors check --jobs 20
+tmo-mirrors check --all
 ```
 
-The availability check sends one small `HEAD` request per mirror, sequentially. It only falls back to a one-byte range `GET` when a server explicitly does not support `HEAD`. It does not measure download throughput.
+The availability check sends concurrent, lightweight `HEAD` requests (10 at a time by default). It only falls back to a one-byte range `GET` when a server explicitly does not support `HEAD`. Interactive terminals show a compact progress indicator and a phone-friendly summary with the five fastest responding mirrors. Use `--all` to include every result. When output is redirected, progress animation is disabled.
 
-These commands do not change APT sources or other system settings. See [the benchmarking notes](docs/benchmarking.md) for the test methodology.
+This check measures response time, not download throughput. These commands do not change APT sources or other system settings. See [the benchmarking notes](docs/benchmarking.md) for the test methodology.
 
 ## Development
 
