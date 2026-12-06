@@ -1,52 +1,68 @@
-name: Android Release
+name: Release
 
 on:
-  release:
-    types: [published]
+  push:
+    branches: [main]
   workflow_dispatch:
-    inputs:
-      tag:
-        description: Existing GitHub release tag to build and upload
-        required: true
-        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-release-${{ github.event.release.tag_name || inputs.tag }}
+  group: release-main
   cancel-in-progress: false
 
 jobs:
-  build-and-upload:
-    name: Build Android binaries
+  prepare:
+    name: Check release version
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      contents: write
-    env:
-      RELEASE_TAG: ${{ github.event.release.tag_name || inputs.tag }}
-
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      should_release: ${{ steps.version.outputs.should_release }}
     steps:
-      - name: Check out release source
+      - name: Check out source and tags
         uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.release.tag_name || inputs.tag }}
+          fetch-depth: 0
 
-      - name: Validate release tag and package version
+      - name: Check whether this version needs a release
+        id: version
         shell: bash
         run: |
           set -euo pipefail
-          [[ "${RELEASE_TAG}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || {
-            echo "Invalid release tag: ${RELEASE_TAG}" >&2
+          if [[ "${GITHUB_REF}" != "refs/heads/main" ]]; then
+            echo "Releases can only be created from main." >&2
             exit 1
-          }
-          expected_version="${RELEASE_TAG#v}"
-          actual_version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
-          test "${actual_version}" = "${expected_version}" || {
-            echo "Cargo.toml version ${actual_version} does not match ${RELEASE_TAG}." >&2
-            exit 1
-          }
+          fi
+
+          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
+          test -n "$version"
+          tag="v${version}"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
+            echo "should_release=false" >> "$GITHUB_OUTPUT"
+            echo "$tag already exists; nothing to publish."
+          else
+            status=$?
+            if [[ "$status" -ne 2 ]]; then
+              echo "Could not check whether $tag exists (git ls-remote exit: $status)." >&2
+              exit "$status"
+            fi
+            echo "should_release=true" >> "$GITHUB_OUTPUT"
+            echo "Preparing release $tag."
+          fi
+
+  build:
+    name: Build Android binaries
+    needs: prepare
+    if: needs.prepare.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
 
       - name: Install stable Rust and Android targets
         uses: dtolnay/rust-toolchain@stable
@@ -58,6 +74,14 @@ jobs:
         with:
           cache-bin: true
           key: android-all
+
+      - name: Verify package version
+        shell: bash
+        env:
+          EXPECTED_VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
+          test "$version" = "$EXPECTED_VERSION"
 
       - name: Verify preinstalled Android NDK
         shell: bash
@@ -92,11 +116,34 @@ jobs:
           for entry in "${targets[@]}"; do
             target="${entry%%:*}"
             abi="${entry#*:}"
-            echo "::group::Build ${target} (${abi})"
-            cargo ndk -t "${abi}" build --locked --release
-            install -m 755 "target/${target}/release/tmo-mirrors" "dist/tmo-mirrors-${target}"
+            echo "::group::Build $target ($abi)"
+            cargo ndk -t "$abi" build --locked --release
+            install -m 755 "target/$target/release/tmo-mirrors" "dist/tmo-mirrors-$target"
             echo "::endgroup::"
           done
+
+      - name: Upload binaries
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-binaries
+          path: dist/tmo-mirrors-*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Create GitHub release
+    needs: [prepare, build]
+    if: needs.prepare.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
 
       - name: Verify assets and generate checksums
         working-directory: dist
@@ -110,13 +157,14 @@ jobs:
             tmo-mirrors-x86_64-linux-android
           )
           for asset in "${expected[@]}"; do
-            test -s "${asset}" || { echo "Missing or empty release asset: ${asset}" >&2; exit 1; }
+            test -s "$asset" || { echo "Missing or empty release asset: $asset" >&2; exit 1; }
           done
           test "$(find . -maxdepth 1 -type f -name 'tmo-mirrors-*' | wc -l)" -eq 4
           sha256sum "${expected[@]}" > SHA256SUMS
           sha256sum --check SHA256SUMS
 
-      - name: Upload binaries and checksums to the existing release
+      - name: Create release and upload assets
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${RELEASE_TAG}" dist/* --repo "${GITHUB_REPOSITORY}" --clobber
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: gh release create "v${VERSION}" dist/* --repo "${GITHUB_REPOSITORY}" --target "${GITHUB_SHA}" --generate-notes
