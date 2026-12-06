@@ -56,6 +56,14 @@ jobs:
             cargo install cargo-ndk --locked
           fi
 
+      - name: Verify tag matches package version
+        run: |
+          version="$(sed -n 's/^version = \"\(.*\)\"$/\1/p' Cargo.toml | head -n 1)"
+          test "v${version}" = "${GITHUB_REF_NAME}" || {
+            echo "Release tag ${GITHUB_REF_NAME} does not match Cargo.toml version v${version}" >&2
+            exit 1
+          }
+
       - name: Build
         env:
           CARGO_NDK_PLATFORM: 24
