@@ -121,8 +121,8 @@ fn check(group: &str, timeout: u64, jobs: usize, show_all: bool) -> Result<()> {
     if timeout == 0 {
         anyhow::bail!("timeout must be greater than zero");
     }
-    if jobs == 0 {
-        anyhow::bail!("jobs must be greater than zero");
+    if !(1..=32).contains(&jobs) {
+        anyhow::bail!("jobs must be between 1 and 32");
     }
 
     let mirrors = discover_mirrors(group)?;
@@ -131,6 +131,7 @@ fn check(group: &str, timeout: u64, jobs: usize, show_all: bool) -> Result<()> {
     }
 
     let total = mirrors.len();
+    let effective_jobs = jobs.min(total);
     let interactive = io::stderr().is_terminal();
     let started = Instant::now();
 
@@ -144,7 +145,7 @@ fn check(group: &str, timeout: u64, jobs: usize, show_all: bool) -> Result<()> {
         jobs,
         |completed, total| {
             if interactive {
-                render_progress(completed, total, jobs, started);
+                render_progress(completed, total, effective_jobs, started);
             }
         },
     );
@@ -173,7 +174,7 @@ fn check(group: &str, timeout: u64, jobs: usize, show_all: bool) -> Result<()> {
     println!(
         "Time:        {:.1}s · up to {} concurrent requests",
         elapsed.as_secs_f64(),
-        jobs.min(total)
+        effective_jobs
     );
 
     let reachable: Vec<_> = results.iter().filter(|result| result.available).collect();
