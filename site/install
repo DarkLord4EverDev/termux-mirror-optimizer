@@ -1,0 +1,43 @@
+#!/data/data/com.termux/files/usr/bin/bash
+set -euo pipefail
+
+repo="DarkLord4EverDev/termux-mirror-optimizer"
+base_url="https://github.com/${repo}/releases/latest/download"
+
+if [ -z "${PREFIX:-}" ] || [ ! -d "${PREFIX}/bin" ]; then
+  printf '%s\n' "This installer must be run inside Termux." >&2
+  exit 1
+fi
+
+case "$(uname -m)" in
+  aarch64|arm64) target="aarch64-linux-android" ;;
+  armv7l|armv8l) target="armv7-linux-androideabi" ;;
+  i686|i386) target="i686-linux-android" ;;
+  x86_64) target="x86_64-linux-android" ;;
+  *)
+    printf 'Unsupported Android architecture: %s\n' "$(uname -m)" >&2
+    exit 1
+    ;;
+esac
+
+command -v curl >/dev/null 2>&1 || { printf '%s\n' "Install curl first: pkg install curl" >&2; exit 1; }
+command -v sha256sum >/dev/null 2>&1 || { printf '%s\n' "Install coreutils first: pkg install coreutils" >&2; exit 1; }
+
+tmp_dir="$(mktemp -d)"
+trap 'rm -rf "$tmp_dir"' EXIT
+
+binary="tmo-mirrors-${target}"
+printf 'Downloading %s...\n' "$binary"
+curl --fail --location --silent --show-error "${base_url}/${binary}" --output "${tmp_dir}/${binary}"
+curl --fail --location --silent --show-error "${base_url}/SHA256SUMS" --output "${tmp_dir}/SHA256SUMS"
+
+(
+  cd "$tmp_dir"
+  grep -E "^[[:xdigit:]]{64}  ${binary}$" SHA256SUMS > checksum.txt
+  [ -s checksum.txt ] || { printf '%s\n' "No checksum found for this build." >&2; exit 1; }
+  sha256sum --check checksum.txt
+)
+
+install -m 755 "${tmp_dir}/${binary}" "${PREFIX}/bin/tmo-mirrors"
+printf '\nInstalled tmo-mirrors to %s/bin/tmo-mirrors\n' "$PREFIX"
+printf 'Run: tmo-mirrors --help\n'
