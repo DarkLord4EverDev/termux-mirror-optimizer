@@ -217,11 +217,7 @@ fn render_progress(completed: usize, total: usize, jobs: usize, started: Instant
 
     let frame = (started.elapsed().as_millis() / 100 % SPINNER.len() as u128) as usize;
     let filled = completed * BAR_WIDTH / total;
-    let bar = format!(
-        "{}{}",
-        "=".repeat(filled),
-        ".".repeat(BAR_WIDTH - filled)
-    );
+    let bar = format!("{}{}", "=".repeat(filled), ".".repeat(BAR_WIDTH - filled));
 
     eprint!(
         "\r\x1b[2K\x1b[36m{}\x1b[0m Checking mirrors  [{bar}] {completed}/{total}  {:.1}s  ({jobs} jobs)",
