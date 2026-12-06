@@ -80,7 +80,7 @@ jobs:
         env:
           EXPECTED_VERSION: ${{ needs.prepare.outputs.version }}
         run: |
-          version="$(sed -n 's/^version = "\\(.*\\)"$/\\1/p' Cargo.toml | head -n 1)"
+          version="$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)"
           test "$version" = "$EXPECTED_VERSION"
 
       - name: Verify preinstalled Android NDK
@@ -113,7 +113,7 @@ jobs:
             "x86_64-linux-android:x86_64"
           )
 
-          for entry in "${targets[@]}}"; do
+          for entry in "${targets[@]}"; do
             target="${entry%%:*}"
             abi="${entry#*:}"
             echo "::group::Build $target ($abi)"
