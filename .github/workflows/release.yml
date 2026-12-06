@@ -4,6 +4,7 @@ on:
   push:
     tags:
       - "v*"
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -61,6 +62,7 @@ jobs:
           fi
 
       - name: Verify tag matches package version
+        if: startsWith(github.ref, 'refs/tags/v')
         run: |
           version="$(sed -n 's/^version = \"\(.*\)\"$/\1/p' Cargo.toml | head -n 1)"
           test "v${version}" = "${GITHUB_REF_NAME}" || {
@@ -87,6 +89,7 @@ jobs:
           retention-days: 7
 
   publish:
+    if: startsWith(github.ref, 'refs/tags/v')
     name: Publish GitHub release
     needs: build
     runs-on: ubuntu-latest
