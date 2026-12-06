@@ -13,7 +13,6 @@ pub struct ProbeResult {
     pub available: bool,
     pub elapsed: Duration,
     pub status: Option<u16>,
-    pub error: Option<String>,
 }
 
 pub fn check_mirrors<F>(
@@ -52,7 +51,6 @@ where
                     available: false,
                     elapsed: Duration::ZERO,
                     status: None,
-                    error: Some(format!("could not create HTTP client: {error}")),
                 })
                 .collect();
             on_progress(total, total);
@@ -126,7 +124,6 @@ fn check_one(client: &Client, mirror: Mirror) -> ProbeResult {
             available: false,
             elapsed: started.elapsed(),
             status: None,
-            error: Some(error.to_string()),
         },
     }
 }
