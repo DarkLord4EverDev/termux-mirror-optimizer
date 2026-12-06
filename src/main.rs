@@ -121,8 +121,7 @@ fn benchmark(group: &str, timeout: u64) -> Result<()> {
         timeout
     );
 
-    let results = probe::check_mirrors(mirrors, Duration::from_secs(timeout));
-    let mut results = results;
+    let mut results = probe::check_mirrors(mirrors, Duration::from_secs(timeout));
     results.sort_by(|a, b| match (a.available, b.available) {
         (true, false) => std::cmp::Ordering::Less,
         (false, true) => std::cmp::Ordering::Greater,
