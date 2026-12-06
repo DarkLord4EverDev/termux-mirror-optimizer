@@ -21,6 +21,16 @@ The command-line program is named `tmo-mirrors`.
 
 A mirror that is fastest for one connection may not be fastest for another. Results should be treated as local measurements, not a global ranking.
 
+## Install
+
+Once the first binary release is published, install the latest build from Termux:
+
+```sh
+curl -fsSL https://tmo-mirrors.pages.dev/install | bash
+```
+
+The installer selects a build for the device architecture and verifies its SHA-256 checksum before installing it to `$PREFIX/bin`. There are no prebuilt releases yet; until one is published, build from source using the instructions below.
+
 ## Requirements
 
 - Termux on Android.
