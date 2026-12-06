@@ -101,6 +101,7 @@ jobs:
       - name: Build all Android architectures
         env:
           CARGO_NDK_PLATFORM: 24
+          VERSION: ${{ needs.prepare.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
