@@ -36,7 +36,7 @@ The installer selects a build for the device architecture and verifies its SHA-2
 - Termux on Android.
 - Rust and Cargo to build from source.
 
-Prebuilt releases and a simpler installation method are planned, but are not available yet.
+Prebuilt releases are not available yet.
 
 ## Build
 
