@@ -5,6 +5,13 @@ Notable changes to this project are recorded here.
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and uses [Semantic Versioning](https://semver.org/).
 
 
+
+## [0.2.1] - 2026-12-06
+
+### Fixed
+
+- fix(ci): repair automatic versioning workflow (#16)
+
 ## [0.2.0] - 2026-12-06
 
 ### Added
