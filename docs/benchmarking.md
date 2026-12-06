@@ -4,7 +4,7 @@ TMO separates mirror availability checks from download-throughput tests. They an
 
 ## Availability check
 
-The initial benchmark command checks the repository's \`dists/stable/Release\` endpoint:
+The initial availability command checks the repository's \`dists/stable/Release\` endpoint:
 
 1. Send one HTTP \`HEAD\` request.
 2. Follow a limited number of redirects.
