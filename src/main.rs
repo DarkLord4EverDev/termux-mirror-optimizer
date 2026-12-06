@@ -4,8 +4,9 @@ mod probe;
 use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
 use std::env;
+use std::io::{self, IsTerminal, Write};
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 #[derive(Debug, Parser)]
 #[command(
@@ -35,6 +36,12 @@ enum Commands {
         /// Per-request timeout in seconds.
         #[arg(long, default_value_t = 4)]
         timeout: u64,
+        /// Maximum number of simultaneous mirror requests.
+        #[arg(long, default_value_t = 10)]
+        jobs: usize,
+        /// Show every mirror result instead of only the fastest five.
+        #[arg(long)]
+        all: bool,
     },
 }
 
@@ -56,7 +63,12 @@ fn main() -> Result<()> {
         Some(Commands::Mirrors {
             command: MirrorCommands::List { group },
         }) => list_mirrors(&group),
-        Some(Commands::Check { group, timeout }) => check(&group, timeout),
+        Some(Commands::Check {
+            group,
+            timeout,
+            jobs,
+            all,
+        }) => check(&group, timeout, jobs, all),
         None => {
             println!("No command supplied. Run 'tmo-mirrors --help' to see available commands.");
             Ok(())
@@ -105,9 +117,12 @@ fn list_mirrors(group: &str) -> Result<()> {
     Ok(())
 }
 
-fn check(group: &str, timeout: u64) -> Result<()> {
+fn check(group: &str, timeout: u64, jobs: usize, show_all: bool) -> Result<()> {
     if timeout == 0 {
         anyhow::bail!("timeout must be greater than zero");
+    }
+    if jobs == 0 {
+        anyhow::bail!("jobs must be greater than zero");
     }
 
     let mirrors = discover_mirrors(group)?;
@@ -115,58 +130,102 @@ fn check(group: &str, timeout: u64) -> Result<()> {
         anyhow::bail!("no mirrors found in group '{group}'");
     }
 
-    println!(
-        "Checking {} mirror(s) in group '{group}' ({}s timeout, one request at a time)...\n",
-        mirrors.len(),
-        timeout
+    let total = mirrors.len();
+    let interactive = io::stderr().is_terminal();
+    let started = Instant::now();
+
+    if interactive {
+        eprintln!("\x1b[1mTMO · MIRROR CHECK\x1b[0m");
+    }
+
+    let mut results = probe::check_mirrors(
+        mirrors,
+        Duration::from_secs(timeout),
+        jobs,
+        |completed, total| {
+            if interactive {
+                render_progress(completed, total, jobs, started);
+            }
+        },
     );
 
-    let mut results = probe::check_mirrors(mirrors, Duration::from_secs(timeout));
+    if interactive {
+        eprint!("\r\x1b[2K");
+        let _ = io::stderr().flush();
+    }
+
+    let elapsed = started.elapsed();
     results.sort_by(|a, b| match (a.available, b.available) {
         (true, false) => std::cmp::Ordering::Less,
         (false, true) => std::cmp::Ordering::Greater,
         _ => a.elapsed.cmp(&b.elapsed),
     });
 
-    println!("{:<24} {:<12} {:>10}  URL", "MIRROR", "STATUS", "TIME");
-    let mut available = 0;
+    let available = results.iter().filter(|result| result.available).count();
+    let unavailable = results.len() - available;
+    let percentage = available as f64 / results.len() as f64 * 100.0;
 
-    for result in &results {
-        let status = if result.available {
-            available += 1;
-            format!("HTTP {}", result.status.unwrap_or_default())
-        } else {
-            result
-                .status
-                .map_or_else(|| "FAILED".to_string(), |status| format!("HTTP {status}"))
-        };
+    println!("\nMirror check complete");
+    println!(
+        "Reachable:   {available}/{total} ({percentage:.1}%)"
+    );
+    println!("Unreachable: {unavailable}");
+    println!(
+        "Time:        {:.1}s · up to {} concurrent requests",
+        elapsed.as_secs_f64(),
+        jobs.min(total)
+    );
 
-        let elapsed = if result.elapsed.is_zero() {
-            "-".to_string()
-        } else {
-            format!("{:.0} ms", result.elapsed.as_secs_f64() * 1000.0)
-        };
-
-        println!(
-            "{:<24} {:<12} {:>10}  {}",
-            truncate(&result.mirror.name, 24),
-            status,
-            elapsed,
-            result.mirror.main_url
-        );
-
-        if let Some(error) = &result.error {
-            println!("  {error}");
+    let reachable: Vec<_> = results.iter().filter(|result| result.available).collect();
+    if !reachable.is_empty() {
+        println!("\nFastest responding mirrors");
+        let limit = if show_all { reachable.len() } else { reachable.len().min(5) };
+        for (index, result) in reachable.iter().take(limit).enumerate() {
+            println!(
+                "  {:>2}. {:>6.0} ms  {}",
+                index + 1,
+                result.elapsed.as_secs_f64() * 1000.0,
+                truncate(&result.mirror.name, 28)
+            );
         }
+    } else {
+        println!("\nNo mirrors responded successfully.");
     }
 
-    println!(
-        "\n{} of {} mirror(s) responded successfully.",
-        available,
-        results.len()
-    );
-    println!("This check measures response time, not download throughput.");
+    if show_all && unavailable > 0 {
+        println!("\nUnreachable mirrors");
+        for result in results.iter().filter(|result| !result.available) {
+            let status = result
+                .status
+                .map_or_else(|| "FAILED".to_string(), |status| format!("HTTP {status}"));
+            println!("  - {} ({status})", truncate(&result.mirror.name, 28));
+        }
+    } else if unavailable > 0 {
+        println!("\nRun with --all to see unreachable mirrors.");
+    }
+
+    println!("\nResponse time measures server responsiveness, not download throughput.");
     Ok(())
+}
+
+fn render_progress(completed: usize, total: usize, jobs: usize, started: Instant) {
+    const SPINNER: [char; 4] = ['|', '/', '-', '\\'];
+    const BAR_WIDTH: usize = 16;
+
+    let frame = (started.elapsed().as_millis() / 100 % SPINNER.len() as u128) as usize;
+    let filled = completed * BAR_WIDTH / total;
+    let bar = format!(
+        "{}{}",
+        "=".repeat(filled),
+        ".".repeat(BAR_WIDTH - filled)
+    );
+
+    eprint!(
+        "\r\x1b[2K\x1b[36m{}\x1b[0m Checking mirrors  [{bar}] {completed}/{total}  {:.1}s  ({jobs} jobs)",
+        SPINNER[frame],
+        started.elapsed().as_secs_f64()
+    );
+    let _ = io::stderr().flush();
 }
 
 fn discover_mirrors(group: &str) -> Result<Vec<mirror::Mirror>> {
