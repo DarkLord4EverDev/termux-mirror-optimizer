@@ -43,9 +43,9 @@ Use Conventional Commits for pull request titles and squash commit messages so a
 - `!` or a `BREAKING CHANGE:` footer for breaking changes (major release).
 - `docs:`, `style:`, `ci:`, `chore:` and similar non-release changes do not trigger a release by themselves.
 
-After a qualifying change reaches `main`, automation calculates the next semantic version, updates `Cargo.toml`, `Cargo.lock` and `CHANGELOG.md`, and opens a version-bump pull request. That pull request is automatically merged after required CI checks pass. The Android release workflow then builds all four supported ABIs, verifies their SHA-256 checksums, and publishes the GitHub Release. No manual release approval or tag creation is needed.
+After a qualifying change reaches `main`, automation calculates the next semantic version and updates `Cargo.toml`, `Cargo.lock` and `CHANGELOG.md) in a version-bump pull request. It dispatches the normal CI workflow against that exact commit, then enables squash auto-merge once the required check succeeds. After the PR merges, the Android release workflow builds all four supported ABIs, verifies their SHA-256 checksums, and publishes the tagged GitHub Release.
 
-The versioning workflow uses the `RELEASE_PLEASE_TOKEN` Actions secret so its pull requests trigger normal CI checks. The token needs repository Contents and Pull requests read/write access.
+All automation uses GitHub Actions' built-in `GITHUB_TOKEN`. No personal access token, Release Please integration, manual tag creation or manual release approval is required.
 
 ## Reporting bugs
 
