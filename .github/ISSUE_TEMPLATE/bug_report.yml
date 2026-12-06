@@ -1,0 +1,45 @@
+name: Bug report
+description: Report a reproducible problem with tmo-mirrors.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Check existing issues first. Do not include credentials, access tokens, private URLs or other sensitive information.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Describe the problem and what you expected instead.
+      placeholder: A clear description of the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include the command(s) and steps needed to reproduce the issue.
+      placeholder: |
+        1. Run ...
+        2. Select ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: Relevant output
+      description: Paste relevant terminal output. Redact sensitive information.
+      render: shell
+  - type: input
+    id: version
+    attributes:
+      label: tmo-mirrors version
+      placeholder: e.g. 0.1.0
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Termux version, Android version, device architecture, and network context if relevant.
+      placeholder: e.g. Termux on Android 15, aarch64
