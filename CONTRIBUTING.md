@@ -38,11 +38,14 @@ Please include:
 Use Conventional Commits for pull request titles and squash commit messages so automated releases can determine the version bump:
 
 - `fix:` for backward-compatible bug fixes (patch release).
+- `perf:` for performance improvements (patch release).
 - `feat:` for backward-compatible features (minor release).
 - `!` or a `BREAKING CHANGE:` footer for breaking changes (major release).
 - `docs:`, `style:`, `ci:`, `chore:` and similar non-release changes do not trigger a release by themselves.
 
-Keep descriptions short and focused. Release Please maintains the changelog and version bump PR; maintainers review and merge that PR to publish a release.
+After a qualifying change reaches `main`, automation calculates the next semantic version, updates `Cargo.toml`, `Cargo.lock` and `CHANGELOG.md`, and opens a version-bump pull request. That pull request is automatically merged after required CI checks pass. The Android release workflow then builds all four supported ABIs, verifies their SHA-256 checksums, and publishes the GitHub Release. No manual release approval or tag creation is needed.
+
+The versioning workflow uses the `RELEASE_PLEASE_TOKEN` Actions secret so its pull requests trigger normal CI checks. The token needs repository Contents and Pull requests read/write access.
 
 ## Reporting bugs
 
