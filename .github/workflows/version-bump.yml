@@ -24,9 +24,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Install stable Rust
-        uses: dtolnay/rust-toolchain@stable
-
       - name: Calculate version and update changelog
         id: prepare
         run: python3 scripts/prepare-release.py
