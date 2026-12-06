@@ -9,10 +9,15 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: prepare-lockfile
+  cancel-in-progress: false
+
 jobs:
   prepare:
     name: Generate and validate lockfile
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,6 +27,9 @@ jobs:
         with:
           components: clippy, rustfmt
           targets: aarch64-linux-android, armv7-linux-androideabi, i686-linux-android, x86_64-linux-android
+
+      - name: Cache Cargo dependencies and build output
+        uses: Swatinem/rust-cache@v2
 
       - name: Generate Cargo.lock
         run: cargo generate-lockfile
@@ -42,10 +50,12 @@ jobs:
         run: cargo install cargo-ndk --locked
 
       - name: Cross-compile Android targets
+        env:
+          CARGO_NDK_PLATFORM: 24
         run: |
           set -euo pipefail
           for abi in arm64-v8a armeabi-v7a x86 x86_64; do
-            cargo ndk -t "$abi" -p 24 build --locked --release
+            cargo ndk -t "$abi" build --locked --release
           done
 
       - name: Commit lockfile and remove temporary workflow
