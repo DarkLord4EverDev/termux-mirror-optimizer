@@ -4,7 +4,7 @@ Termux Mirror Optimizer helps you find a Termux package mirror that performs wel
 
 The project is being developed with Termux as its primary target. Mirror performance varies with network, location, routing and time, so the aim is to measure mirrors from the device that will use them rather than rely on geographic distance or a fixed recommendation.
 
-The command-line program is named \`tmo-mirrors\`.
+The command-line program is named `tmo-mirrors`.
 
 ## Status
 
@@ -32,43 +32,43 @@ Prebuilt releases and a simpler installation method are planned, but are not ava
 
 Install Rust and Cargo in Termux, then clone and build the project:
 
-\`\`\`sh
+```sh
 pkg install rust git
 git clone https://github.com/DarkLord4EverDev/termux-mirror-optimizer.git
 cd termux-mirror-optimizer
 cargo build --release
-\`\`\`
+```
 
 The executable will be created at:
 
-\`\`\`text
+```text
 target/release/tmo-mirrors
-\`\`\`
+```
 
 ## Commands
 
 Show basic environment information:
 
-\`\`\`sh
+```sh
 tmo-mirrors doctor
-\`\`\`
+```
 
 List mirrors from the installed catalogue:
 
-\`\`\`sh
+```sh
 tmo-mirrors mirrors list
 tmo-mirrors mirrors list --group asia
-\`\`\`
+```
 
 Check mirror availability:
 
-\`\`\`sh
+```sh
 tmo-mirrors check
 tmo-mirrors check --group asia
 tmo-mirrors check --timeout 6
-\`\`\`
+```
 
-The availability check sends one small \`HEAD\` request per mirror, sequentially. It only falls back to a one-byte range \`GET\` when a server explicitly does not support \`HEAD\`. It does not measure download throughput.
+The availability check sends one small `HEAD` request per mirror, sequentially. It only falls back to a one-byte range `GET` when a server explicitly does not support `HEAD`. It does not measure download throughput.
 
 These commands do not change APT sources or other system settings. See [the benchmarking notes](docs/benchmarking.md) for the test methodology.
 
@@ -76,11 +76,11 @@ These commands do not change APT sources or other system settings. See [the benc
 
 Format the code and run the test suite:
 
-\`\`\`sh
+```sh
 cargo fmt --check
 cargo test
 cargo clippy --all-targets --all-features -- -D warnings
-\`\`\`
+```
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request. The [changelog](CHANGELOG.md) records user-visible changes.
 
