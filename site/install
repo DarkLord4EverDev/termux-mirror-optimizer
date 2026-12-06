@@ -2,7 +2,7 @@
 set -euo pipefail
 
 repo="DarkLord4EverDev/termux-mirror-optimizer"
-base_url="https://github.com/${repo}/releases/latest/download"
+release_url="https://github.com/${repo}/releases/latest"
 
 # Use color only for interactive terminals; respect the standard NO_COLOR flag.
 if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
@@ -55,14 +55,23 @@ case "$(uname -m)" in
     ;;
 esac
 
-binary="tmo-mirrors-${target}"
-success "Detected ${target}"
+latest_url="$(curl --location --silent --show-error --output /dev/null --write-out '%{url_effective}' "${release_url}")" || {
+  fail "Could not determine the latest release. Check your connection and try again."
+}
+tag="${latest_url##*/}"
+if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  fail "Could not determine a valid latest release version."
+fi
+
+binary="tmo-mirrors-${tag}-${target}"
+base_url="https://github.com/${repo}/releases/download/${tag}"
+success "Detected ${target} · ${tag}"
 
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
 
 info "[3/5] Downloading latest release"
-download_status="$(curl --location --silent --show-error --output "${tmp_dir}/${binary}" --write-out '%{http_code}' "${base_url}/${binary}")" || {
+download_status="$(curl --location --show-error --progress-bar --output "${tmp_dir}/${binary}" --write-out '%{http_code}' "${base_url}/${binary}")" || {
   fail "Download failed. Check your connection and try again."
 }
 
@@ -74,7 +83,7 @@ fi
 success "Release downloaded"
 
 info "[4/5] Verifying download"
-curl --fail --location --silent --show-error "${base_url}/SHA256SUMS" --output "${tmp_dir}/SHA256SUMS" || {
+curl --fail --location --show-error --progress-bar "${base_url}/SHA256SUMS" --output "${tmp_dir}/SHA256SUMS" || {
   fail "Could not download the release checksums."
 }
 
