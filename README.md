@@ -23,18 +23,18 @@ A mirror that is fastest for one connection may not be fastest for another. Resu
 
 ## Install
 
-Prebuilt releases are not available yet. Once the first release is published, install the latest build from Termux:
+Install the latest prebuilt build from Termux:
 
 ```sh
 curl -fsSL https://tmo-mirrors.pages.dev/install | bash
 ```
 
-The installer selects a build for the device architecture, verifies its SHA-256 checksum, and installs it to `$PREFIX/bin`.
+The installer selects a build for the device architecture, verifies its SHA-256 checksum, and installs it to `$PREFIX/bin`. If no compatible release has been published yet, use the build-from-source instructions below.
 
 ## Requirements
 
 - Termux on Android.
-- Rust and Cargo to build from source until prebuilt releases are available.
+- Rust and Cargo to build from source.
 
 ## Build
 
