@@ -63,9 +63,9 @@ tmo-mirrors mirrors list --group asia
 Check mirror availability:
 
 \`\`\`sh
-tmo-mirrors benchmark
-tmo-mirrors benchmark --group asia
-tmo-mirrors benchmark --timeout 6
+tmo-mirrors check
+tmo-mirrors check --group asia
+tmo-mirrors check --timeout 6
 \`\`\`
 
 The availability check sends one small \`HEAD\` request per mirror, sequentially. It only falls back to a one-byte range \`GET\` when a server explicitly does not support \`HEAD\`. It does not measure download throughput.
