@@ -74,17 +74,16 @@ where
             let next = Arc::clone(&next);
             let sender = sender.clone();
 
-            scope.spawn(move || loop {
-                let index = next.fetch_add(1, Ordering::Relaxed);
-                let Some(mirror) = mirrors.get(index) else {
-                    break;
-                };
+            scope.spawn(move || {
+                loop {
+                    let index = next.fetch_add(1, Ordering::Relaxed);
+                    let Some(mirror) = mirrors.get(index) else {
+                        break;
+                    };
 
-                if sender
-                    .send(check_one(&client, mirror.clone()))
-                    .is_err()
-                {
-                    break;
+                    if sender.send(check_one(&client, mirror.clone())).is_err() {
+                        break;
+                    }
                 }
             });
         }
