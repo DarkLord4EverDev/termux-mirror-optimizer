@@ -4,7 +4,7 @@ Notable changes to this project are recorded here.
 
 This project follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.0] - 2026-12-07
 
 ### Added
 
