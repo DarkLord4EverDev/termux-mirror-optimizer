@@ -27,8 +27,28 @@ tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
 
 binary="tmo-mirrors-${target}"
+release_api="https://api.github.com/repos/${repo}/releases/latest"
+release_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' "$release_api")" || {
+  printf '%s\n' "Could not reach GitHub to check for a release. Check your connection and try again." >&2
+  exit 1
+}
+
+if [ "$release_status" = "404" ]; then
+  printf '%s\n' "No release has been published yet." >&2
+  printf '%s\n' "The installer is ready, but the project does not have downloadable binaries yet." >&2
+  printf 'Follow releases: https://github.com/%s/releases\n' "$repo" >&2
+  exit 1
+elif [ "$release_status" != "200" ]; then
+  printf 'GitHub release check failed (HTTP %s). Try again later.\n' "$release_status" >&2
+  exit 1
+fi
+
 printf 'Downloading %s...\n' "$binary"
-curl --fail --location --silent --show-error "${base_url}/${binary}" --output "${tmp_dir}/${binary}"
+if ! curl --fail --location --silent --show-error "${base_url}/${binary}" --output "${tmp_dir}/${binary}"; then
+  printf 'The latest release does not contain the expected build: %s\n' "$binary" >&2
+  printf 'Check the release assets: https://github.com/%s/releases/latest\n' "$repo" >&2
+  exit 1
+fi
 curl --fail --location --silent --show-error "${base_url}/SHA256SUMS" --output "${tmp_dir}/SHA256SUMS"
 
 (
