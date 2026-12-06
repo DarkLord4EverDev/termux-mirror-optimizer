@@ -167,9 +167,7 @@ fn check(group: &str, timeout: u64, jobs: usize, show_all: bool) -> Result<()> {
     let percentage = available as f64 / results.len() as f64 * 100.0;
 
     println!("\nMirror check complete");
-    println!(
-        "Reachable:   {available}/{total} ({percentage:.1}%)"
-    );
+    println!("Reachable:   {available}/{total} ({percentage:.1}%)");
     println!("Unreachable: {unavailable}");
     println!(
         "Time:        {:.1}s · up to {} concurrent requests",
@@ -180,7 +178,11 @@ fn check(group: &str, timeout: u64, jobs: usize, show_all: bool) -> Result<()> {
     let reachable: Vec<_> = results.iter().filter(|result| result.available).collect();
     if !reachable.is_empty() {
         println!("\nFastest responding mirrors");
-        let limit = if show_all { reachable.len() } else { reachable.len().min(5) };
+        let limit = if show_all {
+            reachable.len()
+        } else {
+            reachable.len().min(5)
+        };
         for (index, result) in reachable.iter().take(limit).enumerate() {
             println!(
                 "  {:>2}. {:>6.0} ms  {}",
