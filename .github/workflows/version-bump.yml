@@ -6,6 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
+  actions: write
   contents: write
   pull-requests: write
 
@@ -17,7 +18,7 @@ jobs:
   version:
     name: Prepare and auto-merge version bump
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - name: Check out source and tags
         uses: actions/checkout@v7
@@ -29,19 +30,16 @@ jobs:
         id: prepare
         run: python3 scripts/prepare-release.py
 
-      - name: Create version commit and request automatic merge
+      - name: Create version commit and pull request
         if: steps.prepare.outputs.should_release == 'true'
+        id: pull-request
         env:
-          GH_TOKEN: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.prepare.outputs.version }}
           RELEASE_BRANCH: ${{ steps.prepare.outputs.branch }}
         shell: bash
         run: |
           set -euo pipefail
-          if [[ -z "${GH_TOKEN}" ]]; then
-            echo "::error::Configure the RELEASE_PLEASE_TOKEN Actions secret with Contents and Pull requests read/write access."
-            exit 1
-          fi
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -55,15 +53,16 @@ jobs:
           body="$(cat <<'EOF'
           ## Automated release version bump
 
-          This pull request was generated from Conventional Commits merged into `main`.
+          Generated from Conventional Commits merged into `main`.
 
-          - Updates `Cargo.toml` and `Cargo.lock`.
-          - Adds the release entries to `CHANGELOG.md`.
-          - Automatically merges after required CI checks pass.
+          - Updates `Cargo.toml`, the root `Cargo.lock` entry, and `CHANGELOG.md`.
+          - Runs the normal CI workflow against this exact commit.
+          - Automatically merges with squash after required checks pass.
 
-          No manual release approval is required.
+          No personal access token or manual release approval is required.
           EOF
           )"
+
           pr_number="$(gh pr list --head "${RELEASE_BRANCH}" --state open --json number --jq '.[0].number // empty')"
           if [[ -z "${pr_number}" ]]; then
             pr_url="$(gh pr create --base main --head "${RELEASE_BRANCH}" --title "${title}" --body "${body}")"
@@ -71,5 +70,77 @@ jobs:
           else
             gh pr edit "${pr_number}" --title "${title}" --body "${body}"
           fi
+          echo "number=${pr_number}" >> "${GITHUB_OUTPUT}"
 
-          gh pr merge "${pr_number}" --auto --squash --delete-branch
+      - name: Run required CI on the version commit
+        if: steps.prepare.outputs.should_release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_BRANCH: ${{ steps.prepare.outputs.branch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # GITHUB_TOKEN-created PRs do not trigger pull_request workflows.
+          # Dispatch the same CI workflow explicitly so branch protection
+          # receives the required Test check for this exact commit.
+          gh workflow run ci.yml --ref "${RELEASE_BRANCH}"
+
+          run_id=""
+          for attempt in {1..60}; do
+            run_json="$(gh run list --workflow ci.yml --branch "${RELEASE_BRANCH}" --event workflow_dispatch --limit 1 --json databaseId,status,conclusion,headSha)"
+            run_id="$(jq -r '.[0].databaseId // empty' <<< "${run_json}")"
+            head_sha="$(jq -r '.[0].headSha // empty' <<< "${run_json}")"
+            status="$(jq -r '.[0].status // empty' <<< "${run_json}")"
+            if [[ -n "${run_id}" && "${head_sha}" == "$(git rev-parse HEAD)" ]]; then
+              if [[ "${status}" == "completed" ]]; then
+                conclusion="$(jq -r '.[0].conclusion // empty' <<< "${run_json}")"
+                [[ "${conclusion}" == "success" ]] || {
+                  echo "CI failed with conclusion: ${conclusion}" >&2
+                  exit 1
+                }
+                break
+              fi
+            fi
+            sleep 10
+          done
+
+          [[ -n "${run_id}" ]] || { echo "Timed out waiting for CI to start." >&2; exit 1; }
+          final_json="$(gh run view "${run_id}" --json status,conclusion,headSha)"
+          [[ "$(jq -r .status <<< "${final_json}")" == "completed" ]]
+          [[ "$(jq -r .conclusion <<< "${final_json}")" == "success" ]]
+          [[ "$(jq -r .headSha <<< "${final_json}")" == "$(git rev-parse HEAD)" ]]
+
+      - name: Enable automatic squash merge
+        if: steps.prepare.outputs.should_release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ steps.pull-request.outputs.number }}
+        run: gh pr merge "${PR_NUMBER}" --auto --squash --delete-branch
+
+      - name: Wait for version PR to merge
+        if: steps.prepare.outputs.should_release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ steps.pull-request.outputs.number }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..60}; do
+            merged="$(gh pr view "${PR_NUMBER}" --json merged --jq .merged)"
+            [[ "${merged}" == "true" ]] && exit 0
+            state="$(gh pr view "${PR_NUMBER}" --json state --jq .state)"
+            [[ "${state}" == "OPEN" ]] || {
+              echo "Version PR entered unexpected state: ${state}" >&2
+              exit 1
+            }
+            sleep 10
+          done
+          echo "Timed out waiting for the version PR to merge." >&2
+          exit 1
+
+      - name: Dispatch Android release workflow
+        if: steps.prepare.outputs.should_release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run release.yml --ref main
