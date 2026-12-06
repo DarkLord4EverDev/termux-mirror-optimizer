@@ -35,7 +35,14 @@ Please include:
 - Documentation updates when commands or user-visible behaviour change.
 - Relevant platform details, especially when behaviour differs on Android or Termux.
 
-Use Conventional Commits for pull request titles and squash commit messages so automated releases can determine the version bump:\n\n- `fix:` for backward-compatible bug fixes (patch release).\n- `feat:` for backward-compatible features (minor release).\n- `!` or a `BREAKING CHANGE:` footer for breaking changes (major release).\n- `docs:`, `style:`, `ci:`, `chore:` and similar non-release changes do not trigger a release by themselves.\n\nKeep descriptions short and focused. Release Please maintains the changelog and version bump PR; maintainers review and merge that PR to publish a release.
+Use Conventional Commits for pull request titles and squash commit messages so automated releases can determine the version bump:
+
+- `fix:` for backward-compatible bug fixes (patch release).
+- `feat:` for backward-compatible features (minor release).
+- `!` or a `BREAKING CHANGE:` footer for breaking changes (major release).
+- `docs:`, `style:`, `ci:`, `chore:` and similar non-release changes do not trigger a release by themselves.
+
+Keep descriptions short and focused. Release Please maintains the changelog and version bump PR; maintainers review and merge that PR to publish a release.
 
 ## Reporting bugs
 
