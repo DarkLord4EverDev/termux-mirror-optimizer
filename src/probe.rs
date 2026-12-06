@@ -1,7 +1,7 @@
 use crate::mirror::Mirror;
+use reqwest::StatusCode;
 use reqwest::blocking::{Client, Response};
 use reqwest::header::RANGE;
-use reqwest::StatusCode;
 use std::time::{Duration, Instant};
 
 #[derive(Debug)]
@@ -60,10 +60,7 @@ fn check_one(client: &Client, mirror: Mirror) -> ProbeResult {
                 || response.status() == StatusCode::NOT_IMPLEMENTED =>
         {
             finish_response(
-                client
-                    .get(&url)
-                    .header(RANGE, "bytes=0-0")
-                    .send(),
+                client.get(&url).header(RANGE, "bytes=0-0").send(),
                 mirror,
                 started,
             )
