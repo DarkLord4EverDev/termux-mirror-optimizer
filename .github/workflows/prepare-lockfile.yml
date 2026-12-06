@@ -30,6 +30,8 @@ jobs:
 
       - name: Cache Cargo dependencies and build output
         uses: Swatinem/rust-cache@v2
+        with:
+          cache-bin: true
 
       - name: Generate Cargo.lock
         run: cargo generate-lockfile
