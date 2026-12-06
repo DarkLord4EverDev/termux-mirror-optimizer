@@ -13,6 +13,9 @@ pub struct ProbeResult {
     pub available: bool,
     pub elapsed: Duration,
     pub status: Option<u16>,
+    pub method: &'static str,
+    pub error_category: Option<&'static str>,
+    pub error: Option<String>,
 }
 
 pub fn check_mirrors<F>(
@@ -43,7 +46,9 @@ where
         .build()
     {
         Ok(client) => client,
-        Err(_) => {
+        Err(error) => {
+            let message = error.to_string();
+            let category = classify_error(&error);
             let results = mirrors
                 .into_iter()
                 .map(|mirror| ProbeResult {
@@ -51,6 +56,9 @@ where
                     available: false,
                     elapsed: Duration::ZERO,
                     status: None,
+                    method: "HEAD",
+                    error_category: Some(category),
+                    error: Some(message.clone()),
                 })
                 .collect();
             on_progress(total, total);
@@ -72,16 +80,13 @@ where
             let next = Arc::clone(&next);
             let sender = sender.clone();
 
-            scope.spawn(move || {
-                loop {
-                    let index = next.fetch_add(1, Ordering::Relaxed);
-                    let Some(mirror) = mirrors.get(index) else {
-                        break;
-                    };
-
-                    if sender.send(check_one(&client, mirror.clone())).is_err() {
-                        break;
-                    }
+            scope.spawn(move || loop {
+                let index = next.fetch_add(1, Ordering::Relaxed);
+                let Some(mirror) = mirrors.get(index) else {
+                    break;
+                };
+                if sender.send(check_one(&client, mirror.clone())).is_err() {
+                    break;
                 }
             });
         }
@@ -116,15 +121,11 @@ fn check_one(client: &Client, mirror: Mirror) -> ProbeResult {
                 client.get(&url).header(RANGE, "bytes=0-0").send(),
                 mirror,
                 started,
+                "GET",
             )
         }
-        Ok(response) => result_from_response(response, mirror, started),
-        Err(_) => ProbeResult {
-            mirror,
-            available: false,
-            elapsed: started.elapsed(),
-            status: None,
-        },
+        Ok(response) => result_from_response(response, mirror, started, "HEAD"),
+        Err(error) => failure(mirror, started, "HEAD", error),
     }
 }
 
@@ -132,39 +133,87 @@ fn finish_response(
     response: Result<Response, reqwest::Error>,
     mirror: Mirror,
     started: Instant,
+    method: &'static str,
 ) -> ProbeResult {
     match response {
-        Ok(response) => result_from_response(response, mirror, started),
-        Err(_) => ProbeResult {
-            mirror,
-            available: false,
-            elapsed: started.elapsed(),
-            status: None,
-        },
+        Ok(response) => result_from_response(response, mirror, started, method),
+        Err(error) => failure(mirror, started, method, error),
     }
 }
 
-fn result_from_response(response: Response, mirror: Mirror, started: Instant) -> ProbeResult {
+fn failure(mirror: Mirror, started: Instant, method: &'static str, error: reqwest::Error) -> ProbeResult {
+    let category = classify_error(&error);
+    ProbeResult {
+        mirror,
+        available: false,
+        elapsed: started.elapsed(),
+        status: error.status().map(|status| status.as_u16()),
+        method,
+        error_category: Some(category),
+        error: Some(error.to_string()),
+    }
+}
+
+fn classify_error(error: &reqwest::Error) -> &'static str {
+    if error.is_timeout() {
+        return "TIMEOUT";
+    }
+    if error.is_redirect() {
+        return "REDIRECT";
+    }
+    let message = error.to_string().to_ascii_lowercase();
+    if message.contains("certificate")
+        || message.contains("tls")
+        || message.contains("invalid peer")
+    {
+        return "TLS";
+    }
+    if message.contains("dns")
+        || message.contains("name or service not known")
+        || message.contains("failed to lookup")
+        || message.contains("no such host")
+    {
+        return "DNS";
+    }
+    if error.is_connect() {
+        return "CONNECTION";
+    }
+    "REQUEST"
+}
+
+fn result_from_response(
+    response: Response,
+    mirror: Mirror,
+    started: Instant,
+    method: &'static str,
+) -> ProbeResult {
     let status = response.status();
     let available = status.is_success();
-
     ProbeResult {
         mirror,
         available,
         elapsed: started.elapsed(),
         status: Some(status.as_u16()),
+        method,
+        error_category: if available { None } else { Some("HTTP") },
+        error: if available {
+            None
+        } else {
+            Some(format!("HTTP status {}", status.as_u16()))
+        },
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use reqwest::StatusCode;
+    use super::classify_error;
 
     #[test]
-    fn only_success_status_codes_count_as_available() {
-        assert!(StatusCode::OK.is_success());
-        assert!(StatusCode::NO_CONTENT.is_success());
-        assert!(!StatusCode::NOT_FOUND.is_success());
-        assert!(!StatusCode::SERVICE_UNAVAILABLE.is_success());
+    fn classifies_timeout_errors() {
+        let error = reqwest::Error::from(std::io::Error::new(
+            std::io::ErrorKind::TimedOut,
+            "request timed out",
+        ));
+        assert_eq!(classify_error(&error), "TIMEOUT");
     }
 }
