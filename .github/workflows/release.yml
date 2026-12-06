@@ -90,7 +90,7 @@ jobs:
 
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
-    name: Publish GitHub release
+    name: Attach binaries to GitHub release
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -120,7 +120,7 @@ jobs:
           sha256sum "${expected[@]}" > SHA256SUMS
           sha256sum --check SHA256SUMS
 
-      - name: Publish release
+      - name: Upload release assets
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" dist/* --repo "${GITHUB_REPOSITORY}" --verify-tag --generate-notes
+        run: gh release upload "${GITHUB_REF_NAME}" dist/* --repo "${GITHUB_REPOSITORY}" --clobber
